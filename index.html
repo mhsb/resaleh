@@ -180,7 +180,7 @@ article.doc{max-inline-size:38rem;margin-inline:auto;padding:calc(var(--safe-t) 
 .blk li{margin:.3em 0}
 .blk li::marker{color:var(--gold)}
 .ol{margin:0 0 .9em}
-.ni{display:grid;grid-template-columns:2.1em 1fr;gap:0;margin:.3em 0}
+.ni{display:grid;grid-template-columns:var(--nw,2.1em) 1fr;gap:0;margin:.3em 0}
 .ni .n{color:var(--lapis);font-weight:800;text-align:start}
 .note{margin:1em 0;padding:.65em 1em .35em;background:var(--gold-soft);border-radius:14px}
 .note .nl{display:block;color:var(--gold-ink);font-size:.82em;margin-block-end:.1em}
@@ -670,7 +670,7 @@ function renderReader(r) {
     <button class="icon-btn" id="bBm" aria-pressed="${isBm}" aria-label="نشانک درس">${ICON.bm}</button>
     <button class="icon-btn aa" id="bAa" aria-label="تنظیمات نمایش">Aa</button>
   </div></div>
-  <article class="doc" id="doc">
+  <article class="doc" id="doc"${s.part === 'C' ? ' style="--nw:3.2em"' : ''}>
     <div class="doc-head">${badge(s)}<div><h1>${esc(s.title)}</h1><small>${esc(s.group)}</small></div></div>
     ${s.blocks.map((b, i) => `<div class="blk" data-b="${i}">${exify(b)}</div>`).join('')}
   </article>
@@ -844,7 +844,7 @@ function openSettings() {
     ${deferredInstall ? '<button class="btn pri" id="bInst">نصب برنامه</button>' : ''}</div>
     <input type="file" id="fImp" accept="application/json,.json" hidden></div>
   <p class="small" id="offl">وضعیت آفلاین: در حال بررسی…</p>
-  <p class="small">متن برگرفته از «رساله‌ی آموزشی» است. برای مسائل مبتلابه و موارد تازه به دفتر استفتائات مراجعه کنید.<br>
+  <p class="small">متن برگرفته از «رساله‌ی آموزشی» و «رساله‌ی نماز و روزه» است. برای مسائل مبتلابه و موارد تازه به دفتر استفتائات مراجعه کنید.<br>
   ساخته‌شده توسط حسین شیبه · <a href="https://sheibah.ir" target="_blank" rel="noopener" style="color:var(--lapis);font-weight:700">sheibah.ir</a></p>`);
   $$('.seg').forEach(sg => sg.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -931,10 +931,11 @@ Object.assign(ICON, {
 const KID_IDS = ['l13', 'l15', 'l30', 'l33', 'l34', 'l35', 'l36', 'l37', 'l38', 'l39', 'l40', 'l42', 'l43', 'l45', 'l47', 'l58', 'l59', 'l65'];
 const TEEN_B = ['m9', 'm10', 'm11', 'm12', 'm14', 'm33', 'm35', 'm36', 'm42', 'm50'];
 const TEEN_NO = ['l22', 'l23', 'l24'];
+const TEEN_CBAD = /جنابت|حیض|نفاس|استمنا|آمیزش|اماله|ارضا/;
 const KID_BAD = new Set('خون منی جنابت جنب حیض نفاس استحاضه عورت میت مرده مردار شراب مسکر قمار زنا سگ خوک نامحرم'.split(' '));
 function eligibleIds() {
   if (store.profile === 'child') return KID_IDS;
-  if (store.profile === 'teen') return SECS.filter(s => (s.part === 'A' && !TEEN_NO.includes(s.id)) || TEEN_B.includes(s.id)).map(s => s.id);
+  if (store.profile === 'teen') return SECS.filter(s => (s.part === 'A' && !TEEN_NO.includes(s.id)) || TEEN_B.includes(s.id) || (s.part === 'C' && !TEEN_CBAD.test(s.title))).map(s => s.id);
   return SECS.map(s => s.id);
 }
 
