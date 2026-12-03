@@ -311,10 +311,6 @@ input[type=range]{inline-size:100%;accent-color:var(--lapis);block-size:32px}
 .bd svg{inline-size:22px;block-size:22px;color:var(--gold)}.bd b{display:block;font-size:14px}.bd small{font-size:12px;color:var(--ink2);line-height:1.6;display:block}
 
 /* انتخاب سن */
-.obl{display:grid;gap:9px;margin-block:12px}
-.ob{display:grid;gap:1px;text-align:start;background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:12px 15px}
-.ob b{font-size:17px;color:var(--lapis)}.ob small{font-size:13.5px;color:var(--ink)}.ob em{font-style:normal;font-size:12.5px;color:var(--ink2)}
-.ob:active{background:var(--lapis-soft);border-color:var(--lapis)}
 .skip{text-align:center;margin:6px 0 0}.lnk{color:var(--lapis);font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 
 /* صفحهٔ بازی */
@@ -398,7 +394,7 @@ const ICON = {
 
 /* ───────── ذخیره‌سازی (localStorage امن) ───────── */
 const KEY = 'resaleh.v1';
-const defaults = { theme: 'auto', font: 'sans', fs: 19, lh: 2.05, visited: {}, pos: {}, last: null, sbm: {}, pbm: {}, hint: false, groups: {}, profile: null, level: 2, read: {}, days: {}, stars: 0, badges: {}, lb: {}, best: {}, words: 0, correct: 0, secDay: {}, skipAge: false };
+const defaults = { theme: 'auto', font: 'sans', fs: 19, lh: 2.05, visited: {}, pos: {}, last: null, sbm: {}, pbm: {}, hint: false, groups: {}, profile: 'all', level: 1, read: {}, days: {}, stars: 0, badges: {}, lb: {}, best: {}, words: 0, correct: 0, secDay: {} };
 let store = { ...defaults };
 try { store = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) {}
 let saveT = 0;
@@ -497,7 +493,7 @@ function snippet(text, Q) {
 
 /* ───────── مسیریابی ───────── */
 const app = $('#app');
-const homeState = { tab: store.profile ? 'today' : 'lessons', q: '', scroll: 0 };
+const homeState = { tab: 'today', q: '', scroll: 0 };
 let current = null; // نمای فعلی
 
 function parse() {
@@ -519,9 +515,7 @@ function route() {
   else {
     current = 'home';
     if (r.view === 'bm' || r.view === 'today' || r.view === 'lessons') { homeState.tab = r.view; homeState.q = ''; }
-    if (!store.profile && homeState.tab === 'today' && store.skipAge) homeState.tab = 'lessons';
     renderHome();
-    if (!store.profile && !store.skipAge) setTimeout(() => { if (current === 'home' && !sheet.classList.contains('on')) openOnboard(); }, 350);
   }
 }
 
@@ -833,8 +827,7 @@ function openSettings() {
     <input type="range" id="rFs" min="15" max="28" step="1" value="${store.fs}" aria-label="اندازه‌ی متن"></div>
   <div class="set"><div class="lb">فاصله‌ی خطوط <span class="val" id="vLh">${fa(store.lh.toFixed(2).replace(/0$/, ''))}</span></div>
     <input type="range" id="rLh" min="1.6" max="2.5" step="0.05" value="${store.lh}" aria-label="فاصله‌ی خطوط"></div>
-  <div class="set"><div class="lb">گروه سنی (نوع فعالیت‌ها)</div>${seg('profile', [['child', 'کودک'], ['teen', 'نوجوان'], ['youth', 'جوان'], ['adult', 'بزرگسال']])}</div>
-  <div class="set"><div class="lb">مطالعهٔ روزانه (واژه و جمله)</div>${seg('level', [[1, 'سبک'], [2, 'متوسط'], [3, 'جدی']])}
+  <div class="set"><div class="lb">بازی و پیشرفت</div>
     <div class="btnrow" style="margin-top:8px"><button class="btn" id="bRst">پاک‌کردن پیشرفت بازی</button></div></div>
   <div class="set"><div class="lb">پوسته</div>${seg('theme', [['auto', 'خودکار'], ['light', 'روشن'], ['dark', 'شب'], ['paper', 'کاغذی']])}</div>
   <div class="set"><div class="lb">قلم</div>${seg('font', [['sans', 'ساده'], ['book', 'کتابی (نسخ)']])}
@@ -849,7 +842,6 @@ function openSettings() {
   $$('.seg').forEach(sg => sg.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     const k = sg.dataset.k; store[k] = k === 'level' ? +b.dataset.v : b.dataset.v;
-    if (k === 'profile') { store.skipAge = false; if (store.profile === 'child' && store.fs < 21) store.fs = 22; }
     save(); applySettings();
     $$('button', sg).forEach(x => x.setAttribute('aria-pressed', x === b));
   });
@@ -891,17 +883,9 @@ function toast(msg, ms = 2200) {
 /* ═════════════════════════════════════════════════════════════
    بازی و فعالیت: پروفایل سنی، سهمیه‌ی روزانه بر پایه‌ی واژه و جمله
    ═════════════════════════════════════════════════════════════ */
-const AGES = {
-  child: { n: 'کودک', r: 'تا ۱۱ سال', W: 60, Q: 3, T: 35, U: 4, minW: 5, maxW: 15, opts: 3, steps: [0, .3, .6],
-    list: ['read', 'cloze', 'order', 'hide', 'daily'] },
-  teen: { n: 'نوجوان', r: '۱۲ تا ۱۷ سال', W: 90, Q: 5, T: 45, U: 5, minW: 6, maxW: 24, opts: 4, steps: [0, .3, .6, 1],
-    list: ['read', 'cloze', 'order', 'match', 'cards', 'rush', 'hide', 'daily'] },
-  youth: { n: 'جوان', r: '۱۸ تا ۳۵ سال', W: 125, Q: 7, T: 60, U: 7, minW: 7, maxW: 32, opts: 4, steps: [0, .3, .6, 1],
-    list: ['read', 'cloze', 'match', 'cards', 'rush', 'hide', 'review', 'daily'] },
-  adult: { n: 'بزرگسال', r: '۳۶ سال به بالا', W: 160, Q: 6, T: 75, U: 9, minW: 7, maxW: 42, opts: 4, steps: [0, .3, .6, 1],
-    list: ['read', 'cloze', 'match', 'cards', 'review', 'hide', 'daily'] },
-};
-const LEVEL = { 1: { n: 'سبک', m: .6 }, 2: { n: 'متوسط', m: 1 }, 3: { n: 'جدی', m: 1.5 } };
+const AGES = { all: { n: 'همه', W: 160, Q: 6, T: 75, U: 9, minW: 6, maxW: 32, opts: 4, steps: [0, .3, .6, 1],
+  list: ['read', 'cloze', 'order', 'match', 'cards', 'rush', 'hide', 'review', 'daily'] } };
+const LEVEL = { 1: { n: 'سبک', m: .6 } };
 const ACT = {
   read: { t: 'گام امروز', d: 'بخش کوتاهی از درس‌ها را بخوانید', i: 'book' },
   cloze: { t: 'جای خالی', d: 'واژهٔ درست را برای جای خالی انتخاب کنید', i: 'blank' },
@@ -927,17 +911,7 @@ Object.assign(ICON, {
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
 });
 
-/* مسیر مطالعه‌ی هر گروه سنی (فقط برای گام‌های روزانه و فعالیت‌ها؛ فهرست کامل درس‌ها همیشه در دسترس است) */
-const KID_IDS = ['l13', 'l15', 'l30', 'l33', 'l34', 'l35', 'l36', 'l37', 'l38', 'l39', 'l40', 'l42', 'l43', 'l45', 'l47', 'l58', 'l59', 'l65'];
-const TEEN_B = ['m9', 'm10', 'm11', 'm12', 'm14', 'm33', 'm35', 'm36', 'm42', 'm50'];
-const TEEN_NO = ['l22', 'l23', 'l24'];
-const TEEN_CBAD = /جنابت|حیض|نفاس|استمنا|آمیزش|اماله|ارضا/;
-const KID_BAD = new Set('خون منی جنابت جنب حیض نفاس استحاضه عورت میت مرده مردار شراب مسکر قمار زنا سگ خوک نامحرم'.split(' '));
-function eligibleIds() {
-  if (store.profile === 'child') return KID_IDS;
-  if (store.profile === 'teen') return SECS.filter(s => (s.part === 'A' && !TEEN_NO.includes(s.id)) || TEEN_B.includes(s.id) || (s.part === 'C' && !TEEN_CBAD.test(s.title))).map(s => s.id);
-  return SECS.map(s => s.id);
-}
+const eligibleIds = () => SECS.map(s => s.id);
 
 /* ── زمان و روزها ── */
 const keyOf = n => new Date(n * 864e5).toISOString().slice(0, 10);
@@ -1138,7 +1112,6 @@ function goodUnit(u) {
   if (u.w < p.minW || u.w > p.maxW) return false;
   if (/[A-Za-zً-ٟ]/.test(u.t) || /[ةكي]/.test(u.t)) return false;
   if (/[:：]$/.test(u.t)) return false;
-  if (store.profile === 'child' && u.t.split(/\s+/).some(x => KID_BAD.has(clean(x)))) return false;
   return true;
 }
 /* فهرست واحدهای خوانده‌شده‌ی مناسب */
@@ -1202,7 +1175,7 @@ function makeCloze(e) {
 }
 function makeOrder(e) {
   const ws = e.u.t.split(/\s+/); if (ws.length < 4) return null;
-  const n = ws.length, k = Math.max(3, store.profile === 'child' ? Math.min(4, Math.ceil(n / 3)) : Math.min(6, Math.ceil(n / 2.5)));
+  const n = ws.length, k = Math.max(3, Math.min(6, Math.ceil(n / 2.5)));
   const base = Math.floor(n / k); let ex = n % k, at = 0; const ch = [];
   for (let j = 0; j < k; j++) { const sz = base + (j < ex ? 1 : 0); ch.push(ws.slice(at, at + sz).join(' ')); at += sz; }
   let sh = shuffle(ch), tries = 0; while (sh.join('|') === ch.join('|') && tries++ < 6) sh = shuffle(ch);
@@ -1223,7 +1196,6 @@ function buildPairs() {
       const m = u.t.match(re); if (!m) return;
       const t = m[1].trim(), d = m[2].trim();
       if (wcount(t) > 5 || wcount(d) > 22 || wcount(d) < 3) return;
-      if (store.profile === 'child' && u.t.split(/\s+/).some(x => KID_BAD.has(clean(x)))) return;
       PAIRS.push({ id, i, t, d });
     });
   });
@@ -1272,7 +1244,6 @@ function cardPool() {
   eligibleIds().forEach(id => {
     const sec = BY[id]; if (secCover(sec) < .3) return;
     getQs(sec).forEach(q => {
-      if (store.profile === 'child' && q.q.split(/\s+/).some(x => KID_BAD.has(clean(x)))) return;
       out.push({ sec, q });
     });
   });
@@ -1301,7 +1272,7 @@ function buildItems(kind, n, only) {
   pickWeighted(readPool(only), n * 4).forEach(e => { if (out.length < n) { const it = mk(e); if (it) out.push(it); } });
   return out;
 }
-const sessN = kind => { const c = store.profile === 'child'; return { cloze: c ? 5 : 8, order: c ? 4 : 6, hide: c ? 3 : 4, cards: 5 }[kind] || 5; };
+const sessN = kind => ({ cloze: 8, order: 6, hide: 4, cards: 5 }[kind] || 5);
 
 /* ── نمایش هر نوع پرسش ── */
 const srcLink = (sec, i) => { const u = getUnits(sec)[i]; return `<a class="src" href="#/s/${sec.id}/${u.b}">${esc(sec.title)}</a>`; };
@@ -1450,7 +1421,7 @@ function playRead(box) {
     $('#rN').onclick = () => playRead(box);
     $('#rP')?.addEventListener('click', () => {
       const kinds = prof().list.filter(k => ['cloze', 'order', 'hide'].includes(k));
-      let items = []; const n = store.profile === 'child' ? 3 : 4;
+      let items = []; const n = 4;
       kinds.forEach(k => { items = items.concat(buildItems(k, 2, only)); });
       items = shuffle(items).slice(0, n);
       if (!items.length) return playRead(box);
@@ -1458,21 +1429,6 @@ function playRead(box) {
     });
     scrollTo(0, 0);
   };
-  if (store.profile === 'child') {
-    const cards = P.idx.filter(j => U[j].k !== 'h'); const heads = P.idx.filter(j => U[j].k === 'h');
-    let c = 0;
-    const show = () => {
-      box.innerHTML = `${head}<div class="sp"><i style="inline-size:${c / cards.length * 100}%"></i></div>
-        <div class="kc"><small>جملهٔ ${fa(c + 1)} از ${fa(cards.length)}</small><p>${esc(U[cards[c]].t)}</p></div>
-        <div class="foot"><button class="btn pri wide" id="rd">خواندم ✓</button></div>`;
-      $('#rd').onclick = () => {
-        const r = markRead(P.sec, c === 0 ? heads.concat([cards[c]]) : [cards[c]]); gain.w += r.w; gain.s += r.s;
-        c++; if (c >= cards.length) finish(); else show();
-      };
-      scrollTo(0, 0);
-    };
-    show(); return;
-  }
   box.innerHTML = `${head}<div class="portion">${P.idx.map(j => U[j].k === 'h' ? `<h3>${esc(U[j].t)}</h3>` : `<p>${esc(U[j].t)}</p>`).join('')}</div>
     <p class="small cnt">${fa(P.w)} واژه · ${fa(P.n)} جمله</p>
     <div class="foot"><button class="btn pri wide" id="rd">خواندم ✓</button></div><p class="small"><a class="lnk" href="#/s/${P.sec.id}/${U[P.idx[0]].b}">دیدن در متن کامل درس</a></p>`;
@@ -1545,7 +1501,7 @@ function playDaily(box) {
 const PLAY = {
   read: ['گام مطالعه', playRead], cloze: [ACT.cloze.t, playKind('cloze')], order: [ACT.order.t, playKind('order')], hide: [ACT.hide.t, playKind('hide')],
   match: [ACT.match.t, playKind('match')], cards: [ACT.cards.t, playKind('cards')], rush: [ACT.rush.t, playRush], review: [ACT.review.t, playKind('review')],
-  daily: [() => store.profile === 'child' ? 'جملهٔ امروز' : ACT.daily.t, playDaily],
+  daily: [ACT.daily.t, playDaily],
 };
 function renderPlay(r) {
   if (rushStop) { rushStop(); rushStop = null; }
@@ -1592,7 +1548,7 @@ function avail(kind) {
 }
 function profileCard() {
   const p = prof(), st = store.stars, lv = levelOf(st), a = 25 * (lv - 1) * (lv - 1), b = 25 * lv * lv;
-  return `<div class="pcard"><div class="pc-top"><button class="chipbtn" id="bProf"><b>${p.n}</b><small>${LEVEL[store.level].n}</small><i>تغییر</i></button>
+  return `<div class="pcard"><div class="pc-top"><div class="chipbtn"><b>مطالعهٔ روزانه</b><small>${fa(goalW())} واژه</small></div>
     <div class="stat"><b>${fa(streak())}</b><small>روز پیاپی</small></div>
     <div class="stat"><b>${fa(st)}</b><small>ستاره</small></div></div>
     <div class="lv"><span>سطح ${fa(lv)}</span><div class="bar"><i style="inline-size:${Math.min(100, (st - a) / (b - a) * 100)}%"></i></div><small>${fa(b - st)} ستارهٔ دیگر تا سطح ${fa(lv + 1)}</small></div></div>`;
@@ -1607,14 +1563,10 @@ function weekDots() {
   return `<div class="week" aria-label="هفتهٔ اخیر">${h}</div>`;
 }
 function renderToday(m) {
-  if (!prof()) {
-    m.innerHTML = `<div class="empty"><b>فعالیت‌ها را برای خودتان بچینید</b>سن تقریبی و میزان مطالعهٔ روزانه را انتخاب کنید تا بازی و تمرین مناسب شما آماده شود.<br><br><button class="btn pri" id="bOn">انتخاب</button></div>`;
-    $('#bOn').onclick = () => openOnboard(); return;
-  }
   ensureAllUnits();
   const p = prof(), d = D(), pr = readProg(), P = nextPortion();
   const tiles = p.list.filter(k => k !== 'read').map(k => {
-    const t = k === 'daily' && store.profile === 'child' ? 'جملهٔ امروز' : ACT[k].t;
+    const t = ACT[k].t;
     const why = avail(k), done = k === 'daily' && d.dc;
     const sub = done ? 'انجام شد' : why || ACT[k].d;
     return `<a class="at ${why && !done ? 'lock' : ''} ${done ? 'did' : ''}" href="#/play/${k}" data-why="${esc(why)}">${ICON[ACT[k].i]}<b>${t}</b><small>${sub}</small></a>`;
@@ -1638,45 +1590,21 @@ function renderToday(m) {
   ${weekDots()}
   <h3 class="sh">فعالیت‌ها <small>${fa(d.a)} از ${fa(goalA())} پاسخ درست امروز</small></h3>
   <div class="atg">${tiles}</div>
-  <h3 class="sh">نقشهٔ پیشرفت <small>هر خانه یک ${store.profile === 'child' ? 'درس' : 'درس یا بخش'}</small></h3>
+  <h3 class="sh">نقشهٔ پیشرفت <small>هر خانه یک درس یا بخش</small></h3>
   <div class="mosaic">${mosaic}</div>
   <h3 class="sh">نشان‌ها <small>${fa(earned.length + gb.length)} از ${fa(BADGES.length)}+</small></h3>
   <div class="bdg">${BADGES.map(b => `<div class="bd ${store.badges[b.id] ? 'on' : ''}" title="${esc(b.d)}">${ICON.star}<b>${b.n}</b><small>${b.d}</small></div>`).join('')}
   ${gb.map(n => `<div class="bd on">${ICON.star}<b>${esc(n)}</b><small>همهٔ درس‌های این گروه خوانده شد</small></div>`).join('')}</div>`;
-  $('#bProf').onclick = () => openOnboard(true);
   $$('.at.lock', m).forEach(a => a.onclick = e => { e.preventDefault(); toast(a.dataset.why); });
 }
 
 /* ── انتخاب سن و میزان مطالعه ── */
-const AGEHINT = { child: 'جمله‌های کوتاه و ساده، یکی‌یکی', teen: 'گام‌های کوتاه و بازی‌های سریع', youth: 'گام‌های کامل‌تر، تعریف‌یاب و مرور', adult: 'متن کامل‌تر با مرور منظم' };
-function openOnboard(change) {
-  const step1 = () => {
-    openSheet(`<h2>${change ? 'تغییر گروه سنی' : 'شما در کدام گروه سنی هستید؟'}</h2>
-      <p class="small">فعالیت‌ها و مقدار مطالعهٔ روزانه با سن تنظیم می‌شود. هر وقت خواستید می‌توانید عوضش کنید.</p>
-      <div class="obl">${Object.keys(AGES).map(k => `<button class="ob" data-k="${k}"><b>${AGES[k].n}</b><small>${AGES[k].r}</small><em>${AGEHINT[k]}</em></button>`).join('')}</div>
-      ${change ? '' : '<p class="skip"><button class="lnk" id="obSkip">فعلاً نه، فقط متن را بخوانم</button></p>'}`, !change);
-    $$('.ob').forEach(b => b.onclick = () => step2(b.dataset.k));
-    $('#obSkip')?.addEventListener('click', () => { store.skipAge = true; save(); closeSheet(); homeState.tab = 'lessons'; renderHome(); });
-  };
-  const step2 = k => {
-    const W = AGES[k].W;
-    openSheet(`<h2>میزان مطالعهٔ روزانه</h2><p class="small">بر پایهٔ تعداد واژه و جمله است، نه شمارهٔ درس؛ هر وقت لازم بود در تنظیمات تغییر می‌کند.</p>
-      <div class="obl">${[1, 2, 3].map(l => { const w = Math.round(W * LEVEL[l].m / 5) * 5; return `<button class="ob" data-l="${l}"><b>${LEVEL[l].n}</b><small>حدود ${fa(w)} واژه در روز</small><em>${fa(Math.max(2, Math.round(w / 11)))} جمله، چند دقیقه</em></button>`; }).join('')}</div>
-      <p class="skip"><button class="lnk" id="obBack">برگشت</button></p>`, !change);
-    $$('.ob').forEach(b => b.onclick = () => {
-      store.profile = k; store.level = +b.dataset.l; store.skipAge = false;
-      if (k === 'child' && store.fs < 21) store.fs = 22;
-      save(); applySettings(); closeSheet(); homeState.tab = 'today'; history.replaceState(null, '', '#/today'); route();
-      toast('آماده است. از «گام امروز» شروع کنید');
-    });
-    $('#obBack').onclick = step1;
-  };
-  step1();
-}
 function resetGame() {
   Object.assign(store, { read: {}, days: {}, stars: 0, badges: {}, lb: {}, best: {}, words: 0, correct: 0, secDay: {} });
   save();
 }
+
+store.profile = 'all'; store.level = 1; // یک پروفایل و سبک‌ترین سطح برای همه
 
 /* ───────── راه‌اندازی ───────── */
 addEventListener('hashchange', route);
